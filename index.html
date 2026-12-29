@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Meme Arena: Đại Chiến Meme 2D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            font-family: 'Fredoka', 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #0f172a;
+            color: #f8fafc;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Nút bấm phong cách hoạt hình 2D */
+        .btn-cartoon {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            border: 3px solid #0f172a;
+            box-shadow: 0 5px 0 #0f172a;
+        }
+        .btn-cartoon:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #0f172a;
+        }
+        /* Thanh cuộn tùy chỉnh cho lưới nhân vật */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #f59e0b;
+            border-radius: 10px;
+        }
+        /* Hiệu ứng nút chiêu thức */
+        .skill-btn {
+            position: relative;
+            overflow: hidden;
+            border: 3px solid #fff;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+        }
+        .skill-cd-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.75);
+            pointer-events: none;
+            transition: height 0.05s linear;
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative overflow-hidden bg-slate-900">
+
+    <!-- CANVAS CHÍNH CHO GAME -->
+    <canvas id="gameCanvas" class="absolute inset-0 z-0"></canvas>
+
+    <!-- THÔNG BÁO NỔI (TOAST / MESSAGE BOX) THAY THẾ ALERT -->
+    <div id="toastBox" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+        <div id="toastContent" class="bg-amber-400 text-slate-900 font-bold px-6 py-2.5 rounded-2xl border-4 border-slate-900 shadow-xl text-sm sm:text-base">
+            Thông báo
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 1: MENU CHÍNH -->
+    <div id="mainMenu" class="absolute inset-0 z-30 flex flex-col items-center justify-center p-4 bg-gradient-to-br from-indigo-900/90 via-purple-900/90 to-slate-900/95 backdrop-blur-sm">
+        <div class="text-center mb-6 animate-float">
+            <div class="inline-block bg-amber-400 text-slate-900 font-bold px-4 py-1 rounded-full border-2 border-slate-900 text-xs sm:text-sm mb-2 shadow">
+                🔥 25 NHÂN VẬT MEME HOẠT HÌNH 2D
+            </div>
+            <h1 class="text-4xl sm:text-6xl font-bold text-white drop-shadow-[0_5px_0_#0f172a] tracking-wide">
+                MEME <span class="text-amber-400">ARENA</span>
+            </h1>
+            <p class="text-indigo-200 text-sm sm:text-base mt-1">Đại Chiến Meme • 1vs1 & 2vs2 • PC & Mobile</p>
+        </div>
+
+        <!-- Chọn thể thức 1vs1 / 2vs2 -->
+        <div class="flex items-center gap-3 mb-6 bg-slate-800/80 p-1.5 rounded-2xl border-2 border-slate-700">
+            <button id="btnTeam1v1" onclick="setTeamSize(1)" class="px-5 py-2 rounded-xl font-bold text-sm sm:text-base transition bg-amber-400 text-slate-900 shadow">
+                ⚔️ 1 vs 1
+            </button>
+            <button id="btnTeam2v2" onclick="setTeamSize(2)" class="px-5 py-2 rounded-xl font-bold text-sm sm:text-base transition text-slate-300 hover:text-white">
+                👥 2 vs 2
+            </button>
+        </div>
+
+        <!-- 4 Chế độ chơi chính -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full max-w-xl">
+            <button onclick="openMode('pve')" class="btn-cartoon bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-900 rounded-2xl p-4 flex items-center gap-3 text-left">
+                <div class="text-3xl bg-white/40 w-12 h-12 rounded-xl flex items-center justify-center shrink-0">🤖</div>
+                <div>
+                    <div class="font-bold text-lg leading-tight">ĐẤU MÁY (PvE)</div>
+                    <div class="text-xs font-semibold text-slate-800">Đấu AI thông minh (1v1 / 2v2)</div>
+                </div>
+            </button>
+
+            <button onclick="openMode('pvp')" class="btn-cartoon bg-gradient-to-r from-rose-400 to-pink-500 text-slate-900 rounded-2xl p-4 flex items-center gap-3 text-left">
+                <div class="text-3xl bg-white/40 w-12 h-12 rounded-xl flex items-center justify-center shrink-0">🎮</div>
+                <div>
+                    <div class="font-bold text-lg leading-tight">NGƯỜI VS NGƯỜI</div>
+                    <div class="text-xs font-semibold text-slate-800">2 người chơi cùng máy (Local)</div>
+                </div>
+            </button>
+
+            <button onclick="openRoomModal()" class="btn-cartoon bg-gradient-to-r from-sky-400 to-blue-500 text-slate-900 rounded-2xl p-4 flex items-center gap-3 text-left">
+                <div class="text-3xl bg-white/40 w-12 h-12 rounded-xl flex items-center justify-center shrink-0">🌐</div>
+                <div>
+                    <div class="font-bold text-lg leading-tight">PHÒNG ONLINE (ID)</div>
+                    <div class="text-xs font-semibold text-slate-800">Tạo phòng & Nhập mã ID bạn bè</div>
+                </div>
+            </button>
+
+            <button onclick="openMode('training')" class="btn-cartoon bg-gradient-to-r from-amber-300 to-orange-400 text-slate-900 rounded-2xl p-4 flex items-center gap-3 text-left">
+                <div class="text-3xl bg-white/40 w-12 h-12 rounded-xl flex items-center justify-center shrink-0">🎯</div>
+                <div>
+                    <div class="font-bold text-lg leading-tight">HUẤN LUYỆN</div>
+                    <div class="text-xs font-semibold text-slate-800">Hình nộm bất tử • Test Combo & Skill</div>
+                </div>
+            </button>
+        </div>
+
+        <!-- Nút âm thanh & hướng dẫn nhanh -->
+        <div class="mt-6 flex items-center gap-3">
+            <button onclick="toggleMute()" class="soundToggleBtn bg-slate-800/90 hover:bg-slate-700 text-white px-4 py-2 rounded-xl border-2 border-slate-600 text-sm font-semibold">
+                🔊 Âm thanh: BẬT
+            </button>
+            <div class="hidden sm:block text-xs text-slate-300 bg-slate-800/70 px-3 py-2 rounded-xl border border-slate-700">
+                P1: <b>WASD</b> + <b>J/K/L</b> &nbsp;|&nbsp; P2: <b>Mũi tên</b> + <b>1/2/3</b>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 2: MODAL PHÒNG ONLINE (ID PHÒNG) -->
+    <div id="roomModal" class="hidden absolute inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
+        <div class="bg-slate-800 border-4 border-slate-900 rounded-3xl p-5 sm:p-6 w-full max-w-md shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-sky-400">🌐 PHÒNG ONLINE</h2>
+                <button onclick="closeRoomModal()" class="w-9 h-9 rounded-full bg-slate-700 hover:bg-slate-600 font-bold text-white">✕</button>
+            </div>
+
+            <div class="bg-slate-900/80 rounded-2xl p-4 mb-4 border border-slate-700">
+                <div class="text-xs text-slate-400 mb-1">Tạo phòng mới để bạn bè vào:</div>
+                <div class="flex items-center justify-between gap-2">
+                    <div id="generatedRoomId" class="font-mono text-2xl font-bold tracking-widest text-amber-400 bg-slate-800 px-3 py-2 rounded-xl flex-1 text-center border border-slate-600">
+                        ------
+                    </div>
+                    <button onclick="generateNewRoomId()" class="btn-cartoon bg-sky-400 text-slate-900 font-bold px-3 py-2 rounded-xl text-sm">
+                        Tạo Mã
+                    </button>
+                    <button onclick="copyRoomId()" class="btn-cartoon bg-amber-400 text-slate-900 font-bold px-3 py-2 rounded-xl text-sm">
+                        Copy
+                    </button>
+                </div>
+                <button onclick="startOnlineRoom(true)" class="btn-cartoon w-full mt-3 bg-emerald-400 text-slate-900 font-bold py-2.5 rounded-xl">
+                    VÀO PHÒNG & CHỌN NHÂN VẬT
+                </button>
+            </div>
+
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-slate-700">
+                <div class="text-xs text-slate-400 mb-2">Hoặc nhập ID phòng của bạn bè (6 ký tự):</div>
+                <div class="flex gap-2">
+                    <input id="joinRoomInput" type="text" maxlength="6" placeholder="VD: MEME99" class="uppercase font-mono font-bold text-lg bg-slate-800 text-white border-2 border-slate-600 rounded-xl px-3 py-2 flex-1 focus:outline-none focus:border-sky-400">
+                    <button onclick="startOnlineRoom(false)" class="btn-cartoon bg-rose-400 text-slate-900 font-bold px-4 py-2 rounded-xl">
+                        Vào
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 3: CHỌN NHÂN VẬT (25 NHÂN VẬT MEME) -->
+    <div id="charSelectScreen" class="hidden absolute inset-0 z-30 flex flex-col bg-slate-900/95 backdrop-blur-md p-3 sm:p-5 overflow-hidden">
+        <!-- Header -->
+        <div class="flex items-center justify-between gap-2 mb-3 shrink-0">
+            <button onclick="backToMenu()" class="btn-cartoon bg-slate-700 text-white px-3 sm:px-4 py-1.5 rounded-xl font-bold text-sm">
+                ← Menu
+            </button>
+            <div class="text-center">
+                <h2 id="selectTitle" class="text-lg sm:text-2xl font-bold text-amber-400">CHỌN NHÂN VẬT (P1)</h2>
+                <div id="selectSubtitle" class="text-xs text-slate-300">Chế độ: Đấu Máy • 1vs1</div>
+            </div>
+            <button id="btnStartFight" onclick="confirmSelectionAndStart()" class="btn-cartoon bg-emerald-400 text-slate-900 px-4 py-1.5 rounded-xl font-bold text-sm">
+                CHIẾN! ⚔️
+            </button>
+        </div>
+
+        <!-- Nội dung chính: Lưới nhân vật bên trái + Xem trước bên phải -->
+        <div class="flex-1 flex flex-col lg:flex-row gap-3 overflow-hidden min-h-0">
+            <!-- Lưới 25 nhân vật -->
+            <div id="charGrid" class="flex-1 grid grid-cols-3 sm:grid-cols-5 md:grid-cols-5 lg:grid-cols-5 gap-2 overflow-y-auto custom-scroll pr-1 pb-2 content-start">
+                <!-- Sẽ được sinh tự động bằng JavaScript -->
+            </div>
+
+            <!-- Bảng xem trước chi tiết nhân vật & 3 Skill -->
+            <div class="lg:w-80 shrink-0 bg-slate-800/90 border-3 border-slate-700 rounded-2xl p-3 flex flex-col justify-between">
+                <div class="flex lg:flex-col items-center gap-3">
+                    <div class="relative w-24 h-24 sm:w-28 sm:h-28 lg:w-32 lg:h-32 bg-slate-900 rounded-2xl border-2 border-slate-600 flex items-center justify-center shrink-0">
+                        <canvas id="previewCanvas" width="120" height="120" class="w-full h-full"></canvas>
+                    </div>
+                    <div class="flex-1 lg:w-full text-left lg:text-center">
+                        <div id="previewName" class="text-xl font-bold text-white">Pepe Frog</div>
+                        <div id="previewRole" class="text-xs font-semibold text-amber-400 mb-2">Đấu Sĩ Meme • Hệ Hài Hước</div>
+                        <div class="grid grid-cols-2 gap-1.5 text-xs">
+                            <div class="bg-slate-900/80 px-2 py-1 rounded-lg">HP: <b id="previewHp" class="text-emerald-400">1000</b></div>
+                            <div class="bg-slate-900/80 px-2 py-1 rounded-lg">ATK: <b id="previewAtk" class="text-rose-400">100</b></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3 chiêu thức -->
+                <div id="previewSkills" class="mt-2 space-y-1.5">
+                    <!-- JS render -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 4: GIAO DIỆN TRONG TRẬN ĐẤU (HUD) -->
+    <div id="battleHud" class="hidden absolute inset-0 z-20 pointer-events-none flex flex-col justify-between p-2 sm:p-3">
+        <!-- THANH MÁU & ĐIỀU KHIỂN PHÍA TRÊN -->
+        <div class="w-full flex items-start justify-between gap-2">
+            <!-- Đội 1 (Xanh) -->
+            <div id="team1Bars" class="flex-1 max-w-[40%] space-y-1.5"></div>
+
+            <!-- Trung tâm: Đồng hồ, Combo, Nút chức năng -->
+            <div class="flex flex-col items-center shrink-0 pointer-events-auto">
+                <div class="flex items-center gap-1.5 bg-slate-900/85 border-2 border-slate-700 rounded-xl px-2.5 py-1">
+                    <span id="roomBadge" class="hidden text-[10px] font-mono bg-sky-500/30 text-sky-300 px-1.5 py-0.5 rounded"></span>
+                    <button onclick="togglePause()" class="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold">⏸</button>
+                    <button onclick="toggleMute()" class="soundToggleBtn w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold">🔊</button>
+                    <button onclick="backToMenu()" class="w-7 h-7 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold">✕</button>
+                </div>
+                <div id="timerDisplay" class="mt-1 bg-slate-900/90 text-amber-400 font-bold text-base sm:text-xl px-3 py-0.5 rounded-xl border-2 border-slate-700">
+                    99
+                </div>
+                <!-- Bộ đếm Combo & Tùy chọn Huấn Luyện -->
+                <div id="comboDisplay" class="hidden mt-1 bg-rose-500/90 text-white font-bold text-xs sm:text-sm px-2.5 py-0.5 rounded-full border-2 border-slate-900 shadow">
+                    0 HIT!
+                </div>
+                <button id="btnResetCd" onclick="resetTrainingCooldowns()" class="hidden mt-1 bg-emerald-500 hover:bg-emerald-400 text-slate-900 font-bold text-[10px] sm:text-xs px-2.5 py-1 rounded-lg border-2 border-slate-900 shadow pointer-events-auto">
+                    ⚡ Hồi chiêu tức thì
+                </button>
+            </div>
+
+            <!-- Đội 2 (Đỏ) -->
+            <div id="team2Bars" class="flex-1 max-w-[40%] space-y-1.5"></div>
+        </div>
+
+        <!-- BỘ ĐIỀU KHIỂN CẢM ỨNG (1 cụm di chuyển trái + 3 nút chiêu phải) -->
+        <div id="touchControls" class="w-full flex items-end justify-between pb-1 sm:pb-2 pointer-events-none">
+            <!-- Cụm nút di chuyển bên trái -->
+            <div class="pointer-events-auto flex items-end gap-2">
+                <button id="touchLeft" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-900/70 border-2 border-white/60 text-white text-2xl font-bold flex items-center justify-center active:bg-amber-400 active:text-slate-900 shadow-lg">
+                    ◀
+                </button>
+                <div class="flex flex-col gap-2">
+                    <button id="touchJump" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-900/70 border-2 border-white/60 text-white text-xl font-bold flex items-center justify-center active:bg-emerald-400 active:text-slate-900 shadow-lg">
+                        ▲
+                    </button>
+                </div>
+                <button id="touchRight" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-900/70 border-2 border-white/60 text-white text-2xl font-bold flex items-center justify-center active:bg-amber-400 active:text-slate-900 shadow-lg">
+                    ▶
+                </button>
+            </div>
+
+            <!-- 3 nút chiêu thức bên phải -->
+            <div class="pointer-events-auto flex items-end gap-2.5">
+                <button id="touchSkill1" class="skill-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-sky-400 to-blue-600 text-white flex flex-col items-center justify-center">
+                    <div id="cdOverlay1" class="skill-cd-overlay" style="height: 0%"></div>
+                    <span id="skillIcon1" class="text-xl sm:text-2xl z-10">🔥</span>
+                    <span class="text-[9px] font-bold z-10">J</span>
+                </button>
+                <button id="touchSkill2" class="skill-btn w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full bg-gradient-to-br from-amber-400 to-orange-600 text-white flex flex-col items-center justify-center -translate-y-2">
+                    <div id="cdOverlay2" class="skill-cd-overlay" style="height: 0%"></div>
+                    <span id="skillIcon2" class="text-2xl sm:text-3xl z-10">💥</span>
+                    <span class="text-[10px] font-bold z-10">K</span>
+                </button>
+                <button id="touchSkill3" class="skill-btn w-16 h-16 sm:w-[76px] sm:h-[76px] rounded-full bg-gradient-to-br from-rose-500 to-purple-700 text-white flex flex-col items-center justify-center">
+                    <div id="cdOverlay3" class="skill-cd-overlay" style="height: 0%"></div>
+                    <span id="skillIcon3" class="text-2xl sm:text-3xl z-10">⚡</span>
+                    <span class="text-[10px] font-bold z-10">L</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 5: KẾT THÚC TRẬN ĐẤU / TẠM DỪNG -->
+    <div id="endOverlay" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-800 border-4 border-slate-900 rounded-3xl p-6 text-center max-w-sm w-full shadow-2xl">
+            <div id="endEmoji" class="text-5xl mb-2">🏆</div>
+            <h2 id="endTitle" class="text-3xl font-bold text-amber-400 mb-1">CHIẾN THẮNG!</h2>
+            <p id="endSubtitle" class="text-slate-300 text-sm mb-5">Trận đấu kết thúc đầy kịch tính!</p>
+            <div class="flex flex-col gap-2.5">
+                <button onclick="restartMatch()" class="btn-cartoon bg-emerald-400 text-slate-900 font-bold py-2.5 rounded-xl text-base">
+                    🔄 Đấu lại
+                </button>
+                <button onclick="openCharSelectAgain()" class="btn-cartoon bg-sky-400 text-slate-900 font-bold py-2.5 rounded-xl text-base">
+                    🎭 Đổi nhân vật
+                </button>
+                <button onclick="backToMenu()" class="btn-cartoon bg-slate-600 text-white font-bold py-2.5 rounded-xl text-base">
+                    🏠 Về Menu chính
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="pauseOverlay" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="bg-slate-800 border-4 border-slate-900 rounded-3xl p-6 text-center max-w-xs w-full shadow-2xl">
+            <h2 class="text-2xl font-bold text-white mb-4">⏸ TẠM DỪNG</h2>
+            <div class="flex flex-col gap-2.5">
+                <button onclick="togglePause()" class="btn-cartoon bg-amber-400 text-slate-900 font-bold py-2.5 rounded-xl">Tiếp tục</button>
+                <button onclick="restartMatch()" class="btn-cartoon bg-emerald-400 text-slate-900 font-bold py-2.5 rounded-xl">Chơi lại</button>
+                <button onclick="backToMenu()" class="btn-cartoon bg-rose-500 text-white font-bold py-2.5 rounded-xl">Thoát về Menu</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. HỆ THỐNG ÂM THANH TỔNG HỢP (WEB AUDIO API) - KHÔNG CẦN FILE NGOÀI
+ * ============================================================================
+ */
+const SoundFX = {
+    ctx: null,
+    muted: false,
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+        }
+    },
+    play(type) {
+        if (this.muted) return;
+        try {
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            if (type === 'fire') {
+                // Tiếng phun lửa rào rạt
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(60, now + 0.25);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.start(now); osc.stop(now + 0.25);
+            } else if (type === 'laser') {
+                // Tiếng bắn tia laser
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.exponentialRampToValueAtTime(180, now + 0.2);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                osc.start(now); osc.stop(now + 0.2);
+            } else if (type === 'hit') {
+                // Tiếng trúng đòn bốp
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(55, now + 0.1);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'slam') {
+                // Tiếng đập đất ầm ầm
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(120, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.35);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.start(now); osc.stop(now + 0.35);
+            } else if (type === 'throw') {
+                // Tiếng ném vật thể vút
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(650, now + 0.12);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.start(now); osc.stop(now + 0.12);
+            } else if (type === 'heal') {
+                // Tiếng hồi máu lấp lánh
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.25);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.start(now); osc.stop(now + 0.25);
+            } else if (type === 'jump') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(450, now + 0.1);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            }
+        } catch (e) {}
+    }
+};
+
+function toggleMute() {
+    SoundFX.muted = !SoundFX.muted;
+    document.querySelectorAll('.soundToggleBtn').forEach(btn => {
+        btn.textContent = btn.classList.contains('w-7') ? (SoundFX.muted ? '🔇' : '🔊') : (SoundFX.muted ? '🔇 Âm thanh: TẮT' : '🔊 Âm thanh: BẬT');
+    });
+}
+
+function showToast(msg) {
+    const box = document.getElementById('toastBox');
+    const content = document.getElementById('toastContent');
+    content.textContent = msg;
+    box.classList.remove('opacity-0');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => box.classList.add('opacity-0'), 2200);
+}
+
+/**
+ * ============================================================================
+ * 2. DỮ LIỆU 25 NHÂN VẬT MEME HOẠT HÌNH 2D (JSON DỄ MỞ RỘNG)
+ * Các loại hiệu ứng skill (type): 'fire', 'laser', 'slam', 'throw', 'heal', 'dash'
+ * ============================================================================
+ */
+const MEME_CHARACTERS = [
+    {
+        id: 'pepe_classic', name: 'Pepe Frog', role: 'Đấu Sĩ Meme', face: 'pepe',
+        bodyColor: '#4ade80', headColor: '#22c55e', accent: '#15803d', hp: 1100, atk: 100, speed: 5.5,
+        skills: [
+            { name: 'Phun Lửa Xanh', type: 'fire', icon: '🔥', color: '#22c55e', dmg: 120, cd: 2.0 },
+            { name: 'Ném Ly Rượu', type: 'throw', icon: '🍷', proj: '🍷', dmg: 100, cd: 1.8 },
+            { name: 'Sóng Bể Khổ', type: 'slam', icon: '🌊', color: '#38bdf8', dmg: 190, cd: 4.5 }
+        ]
+    },
+    {
+        id: 'doge_emperor', name: 'Doge Hoàng Đế', role: 'Pháp Sư Vàng', face: 'doge',
+        bodyColor: '#fbbf24', headColor: '#f59e0b', accent: '#dc2626', hp: 1150, atk: 105, speed: 5.4,
+        skills: [
+            { name: 'Long Hỏa Phun', type: 'fire', icon: '🔥', color: '#f97316', dmg: 130, cd: 2.2 },
+            { name: 'Tia Hoàng Kim', type: 'laser', icon: '⚡', color: '#fde047', dmg: 140, cd: 2.8 },
+            { name: 'Trọng Lực Cúp Vàng', type: 'slam', icon: '👑', color: '#fbbf24', dmg: 210, cd: 5.0 }
+        ]
+    },
+    {
+        id: 'cheems', name: 'Cheems Bonk', role: 'Thích Khách', face: 'cheems',
+        bodyColor: '#fde68a', headColor: '#fbbf24', accent: '#78350f', hp: 980, atk: 110, speed: 6.2,
+        skills: [
+            { name: 'Ném Gậy Bonk', type: 'throw', icon: '🏏', proj: '🏏', dmg: 115, cd: 1.5 },
+            { name: 'Lướt Bonk Nhanh', type: 'dash', icon: '💨', color: '#fbbf24', dmg: 125, cd: 2.5 },
+            { name: 'Đập Đất Bonk', type: 'slam', icon: '💥', color: '#f59e0b', dmg: 200, cd: 4.2 }
+        ]
+    },
+    {
+        id: 'cat_like', name: 'Mèo Like', role: 'Hỗ Trợ / Đỡ Đòn', face: 'cat_like',
+        bodyColor: '#fdba74', headColor: '#fb923c', accent: '#ffffff', hp: 1200, atk: 90, speed: 5.2,
+        skills: [
+            { name: 'Ném Nút Like', type: 'throw', icon: '👍', proj: '👍', dmg: 95, cd: 1.5 },
+            { name: 'Hào Quang Like', type: 'heal', icon: '💚', color: '#4ade80', dmg: 0, heal: 180, cd: 5.0 },
+            { name: 'Tia Chấp Thuận', type: 'laser', icon: '✨', color: '#38bdf8', dmg: 165, cd: 3.5 }
+        ]
+    },
+    {
+        id: 'cat_scream', name: 'Mèo La Hét', role: 'Xạ Thủ Âm Thanh', face: 'cat_scream',
+        bodyColor: '#f8fafc', headColor: '#e2e8f0', accent: '#ef4444', hp: 920, atk: 115, speed: 6.0,
+        skills: [
+            { name: 'Hét Ra Lửa', type: 'fire', icon: '🔥', color: '#ef4444', dmg: 135, cd: 2.0 },
+            { name: 'Laser Siêu Thanh', type: 'laser', icon: '📢', color: '#f43f5e', dmg: 160, cd: 3.0 },
+            { name: 'Chấn Động Đinh Tai', type: 'slam', icon: '🔊', color: '#e11d48', dmg: 205, cd: 4.8 }
+        ]
+    },
+    {
+        id: 'panda_weibo', name: 'Gấu Trúc Weibo', role: 'Đấu Sĩ Bựa', face: 'panda',
+        bodyColor: '#f1f5f9', headColor: '#ffffff', accent: '#0f172a', hp: 1150, atk: 105, speed: 5.3,
+        skills: [
+            { name: 'Ném Dép Lào', type: 'throw', icon: '🩴', proj: '🩴', dmg: 110, cd: 1.6 },
+            { name: 'Cú Lướt Bựa', type: 'dash', icon: '🐼', color: '#94a3b8', dmg: 130, cd: 2.6 },
+            { name: 'Địa Chấn Weibo', type: 'slam', icon: '💣', color: '#475569', dmg: 215, cd: 4.5 }
+        ]
+    },
+    {
+        id: 'dog_smirk', name: 'Chó Cười Gian', role: 'Sát Thủ', face: 'dog_smirk',
+        bodyColor: '#d97706', headColor: '#b45309', accent: '#fef3c7', hp: 960, atk: 118, speed: 6.3,
+        skills: [
+            { name: 'Cười Khẩy Đạn', type: 'laser', icon: '😏', color: '#f97316', dmg: 125, cd: 2.2 },
+            { name: 'Lướt Tàng Hình', type: 'dash', icon: '⚡', color: '#fbbf24', dmg: 140, cd: 2.6 },
+            { name: 'Phun Lửa Cười Gian', type: 'fire', icon: '🔥', color: '#ea580c', dmg: 185, cd: 4.0 }
+        ]
+    },
+    {
+        id: 'cat_sleepy', name: 'Mèo Buồn Ngủ', role: 'Đỡ Đòn', face: 'cat_sleepy',
+        bodyColor: '#cbd5e1', headColor: '#94a3b8', accent: '#334155', hp: 1280, atk: 88, speed: 4.8,
+        skills: [
+            { name: 'Ném Gối Ôm', type: 'throw', icon: '🛏️', proj: '💤', dmg: 95, cd: 1.7 },
+            { name: 'Ngủ Hồi Máu', type: 'heal', icon: '💖', color: '#4ade80', dmg: 0, heal: 220, cd: 5.5 },
+            { name: 'Ngáp Xung Kích', type: 'slam', icon: '🌙', color: '#818cf8', dmg: 180, cd: 4.2 }
+        ]
+    },
+    {
+        id: 'cat_broke', name: 'Mèo Cuối Tháng', role: 'Pháp Sư Nghèo', face: 'cat_broke',
+        bodyColor: '#fed7aa', headColor: '#fb923c', accent: '#9a3412', hp: 950, atk: 112, speed: 5.8,
+        skills: [
+            { name: 'Ném Gói Mì Tôm', type: 'throw', icon: '🍜', proj: '🍜', dmg: 115, cd: 1.5 },
+            { name: 'Tia Hết Tiền', type: 'laser', icon: '💸', color: '#34d399', dmg: 145, cd: 2.8 },
+            { name: 'Cơn Lốc Nợ Nần', type: 'fire', icon: '🔥', color: '#f59e0b', dmg: 190, cd: 4.3 }
+        ]
+    },
+    {
+        id: 'pepe_sad', name: 'Pepe Đời Bể Khổ', role: 'Pháp Sư Thủy', face: 'pepe_sad',
+        bodyColor: '#60a5fa', headColor: '#3b82f6', accent: '#1e3a8a', hp: 1050, atk: 102, speed: 5.2,
+        skills: [
+            { name: 'Tia Nước Mắt', type: 'laser', icon: '😭', color: '#38bdf8', dmg: 120, cd: 2.0 },
+            { name: 'Hồi Máu Đồng Cảm', type: 'heal', icon: '💧', color: '#22d3ee', dmg: 0, heal: 170, cd: 4.8 },
+            { name: 'Sóng Thần Bể Khổ', type: 'slam', icon: '🌊', color: '#0284c7', dmg: 205, cd: 4.6 }
+        ]
+    },
+    {
+        id: 'cleaver_meme', name: 'Không Biết Liêm Sỉ', role: 'Đấu Sĩ Đao', face: 'cleaver',
+        bodyColor: '#e2e8f0', headColor: '#ffffff', accent: '#1e293b', hp: 1080, atk: 120, speed: 5.6,
+        skills: [
+            { name: 'Phi Dao Bầu', type: 'throw', icon: '🔪', proj: '🔪', dmg: 130, cd: 1.7 },
+            { name: 'Chém Lướt', type: 'dash', icon: '⚔️', color: '#94a3b8', dmg: 145, cd: 2.5 },
+            { name: 'Bổ Đất Không Liêm', type: 'slam', icon: '💥', color: '#ef4444', dmg: 220, cd: 4.8 }
+        ]
+    },
+    {
+        id: 'gigachad', name: 'GigaChad', role: 'Chiến Thần', face: 'chad',
+        bodyColor: '#64748b', headColor: '#94a3b8', accent: '#0f172a', hp: 1320, atk: 112, speed: 5.0,
+        skills: [
+            { name: 'Cú Đấm Thép', type: 'dash', icon: '💪', color: '#e2e8f0', dmg: 140, cd: 2.4 },
+            { name: 'Laser Ánh Mắt', type: 'laser', icon: '😎', color: '#38bdf8', dmg: 155, cd: 3.0 },
+            { name: 'Động Đất Sigma', type: 'slam', icon: '🗿', color: '#cbd5e1', dmg: 225, cd: 5.0 }
+        ]
+    },
+    {
+        id: 'troll_face', name: 'Troll Face', role: 'Quấy Rối', face: 'troll',
+        bodyColor: '#f8fafc', headColor: '#ffffff', accent: '#0f172a', hp: 990, atk: 108, speed: 6.1,
+        skills: [
+            { name: 'Ném Bom Troll', type: 'throw', icon: '💣', proj: '💣', dmg: 120, cd: 1.8 },
+            { name: 'Phun Lửa Cà Khịa', type: 'fire', icon: '🔥', color: '#f43f5e', dmg: 135, cd: 2.4 },
+            { name: 'Laser Troll', type: 'laser', icon: '😂', color: '#a855f7', dmg: 175, cd: 3.8 }
+        ]
+    },
+    {
+        id: 'wojak', name: 'Wojak Suy Tư', role: 'Hỗ Trợ', face: 'wojak',
+        bodyColor: '#e5e7eb', headColor: '#f3f4f6', accent: '#4b5563', hp: 1060, atk: 98, speed: 5.3,
+        skills: [
+            { name: 'Suy Nghĩ Cháy Máy', type: 'fire', icon: '🔥', color: '#60a5fa', dmg: 120, cd: 2.2 },
+            { name: 'Tự An Ủi', type: 'heal', icon: '🩹', color: '#4ade80', dmg: 0, heal: 190, cd: 4.8 },
+            { name: 'Bùng Nổ Áp Lực', type: 'slam', icon: '🤯', color: '#818cf8', dmg: 195, cd: 4.3 }
+        ]
+    },
+    {
+        id: 'nyan_cat', name: 'Nyan Cat', role: 'Tốc Độ', face: 'nyan',
+        bodyColor: '#f472b6', headColor: '#94a3b8', accent: '#fde047', hp: 940, atk: 114, speed: 6.8,
+        skills: [
+            { name: 'Laser Cầu Vồng', type: 'laser', icon: '🌈', color: '#f472b6', dmg: 130, cd: 2.0 },
+            { name: 'Bay Lướt Siêu Tốc', type: 'dash', icon: '⭐', color: '#fde047', dmg: 125, cd: 2.2 },
+            { name: 'Lửa Cầu Vồng', type: 'fire', icon: '🔥', color: '#ec4899', dmg: 180, cd: 4.0 }
+        ]
+    },
+    {
+        id: 'stonks_man', name: 'Stonks Man', role: 'Xạ Thủ', face: 'stonks',
+        bodyColor: '#1e3a8a', headColor: '#f1f5f9', accent: '#22c55e', hp: 1020, atk: 110, speed: 5.4,
+        skills: [
+            { name: 'Ném Cổ Phiếu', type: 'throw', icon: '📈', proj: '📈', dmg: 115, cd: 1.5 },
+            { name: 'Tia Lợi Nhuận', type: 'laser', icon: '💹', color: '#22c55e', dmg: 150, cd: 2.8 },
+            { name: 'Tăng Giá Đột Biến', type: 'heal', icon: '💰', color: '#eab308', dmg: 0, heal: 180, cd: 5.0 }
+        ]
+    },
+    {
+        id: 'shiba_buff', name: 'Shiba Cơ Bắp', role: 'Đấu Sĩ Hạng Nặng', face: 'shiba_buff',
+        bodyColor: '#ea580c', headColor: '#f97316', accent: '#fff7ed', hp: 1350, atk: 115, speed: 4.9,
+        skills: [
+            { name: 'Đập Đất Khổng Lồ', type: 'slam', icon: '💥', color: '#ea580c', dmg: 200, cd: 3.5 },
+            { name: 'Lướt Húc Bò', type: 'dash', icon: '🐂', color: '#f97316', dmg: 145, cd: 2.6 },
+            { name: 'Hơi Thở Rồng Lửa', type: 'fire', icon: '🔥', color: '#ef4444', dmg: 185, cd: 4.2 }
+        ]
+    },
+    {
+        id: 'duck_knife', name: 'Vịt Cầm Dao', role: 'Sát Thủ', face: 'duck',
+        bodyColor: '#fde047', headColor: '#facc15', accent: '#f97316', hp: 930, atk: 120, speed: 6.4,
+        skills: [
+            { name: 'Phi Dao Vịt', type: 'throw', icon: '🔪', proj: '🔪', dmg: 125, cd: 1.5 },
+            { name: 'Cạp Lướt', type: 'dash', icon: '🦆', color: '#facc15', dmg: 135, cd: 2.4 },
+            { name: 'Bão Dao Găm', type: 'laser', icon: '⚡', color: '#fb923c', dmg: 175, cd: 3.8 }
+        ]
+    },
+    {
+        id: 'frog_clown', name: 'Ếch Chú Hề', role: 'Pháp Sư Hỗn Loạn', face: 'clown',
+        bodyColor: '#f43f5e', headColor: '#4ade80', accent: '#fde047', hp: 1000, atk: 108, speed: 5.7,
+        skills: [
+            { name: 'Ném Bánh Kem', type: 'throw', icon: '🎂', proj: '🎂', dmg: 110, cd: 1.6 },
+            { name: 'Phun Lửa Xiếc', type: 'fire', icon: '🔥', color: '#f43f5e', dmg: 135, cd: 2.3 },
+            { name: 'Nổ Bóng Hề', type: 'slam', icon: '🎈', color: '#a855f7', dmg: 195, cd: 4.2 }
+        ]
+    },
+    {
+        id: 'cat_crying_thumb', name: 'Mèo Khóc Giơ Tay', role: 'Đỡ Đòn', face: 'cat_cry',
+        bodyColor: '#94a3b8', headColor: '#cbd5e1', accent: '#38bdf8', hp: 1180, atk: 95, speed: 5.1,
+        skills: [
+            { name: 'Hồi Máu Tủi Thân', type: 'heal', icon: '😢', color: '#38bdf8', dmg: 0, heal: 200, cd: 5.0 },
+            { name: 'Ném Khăn Giấy', type: 'throw', icon: '🧻', proj: '🧻', dmg: 100, cd: 1.5 },
+            { name: 'Sóng Nước Mắt', type: 'slam', icon: '🌊', color: '#0ea5e9', dmg: 190, cd: 4.4 }
+        ]
+    },
+    {
+        id: 'penguin_gang', name: 'Chim Cánh Cụt Bảnh', role: 'Băng Giá', face: 'penguin',
+        bodyColor: '#1e293b', headColor: '#0f172a', accent: '#38bdf8', hp: 1050, atk: 106, speed: 5.6,
+        skills: [
+            { name: 'Tia Băng Giá', type: 'laser', icon: '❄️', color: '#38bdf8', dmg: 135, cd: 2.4 },
+            { name: 'Ném Cá Đông Lạnh', type: 'throw', icon: '🐟', proj: '🐟', dmg: 115, cd: 1.7 },
+            { name: 'Đập Băng', type: 'slam', icon: '🧊', color: '#0284c7', dmg: 195, cd: 4.4 }
+        ]
+    },
+    {
+        id: 'capybara', name: 'Capybara Chill', role: 'Hỗ Trợ / Bất Tử', face: 'capy',
+        bodyColor: '#b45309', headColor: '#d97706', accent: '#fb923c', hp: 1260, atk: 92, speed: 4.7,
+        skills: [
+            { name: 'Ném Quả Quýt', type: 'throw', icon: '🍊', proj: '🍊', dmg: 105, cd: 1.6 },
+            { name: 'Hồi Máu Chill', type: 'heal', icon: '♨️', color: '#4ade80', dmg: 0, heal: 210, cd: 4.8 },
+            { name: 'Hào Quang Bình Yên', type: 'slam', icon: '✨', color: '#fbbf24', dmg: 185, cd: 4.5 }
+        ]
+    },
+    {
+        id: 'alien_ayy', name: 'Alien Ayy Lmao', role: 'Xạ Thủ Vũ Trụ', face: 'alien',
+        bodyColor: '#84cc16', headColor: '#a3e635', accent: '#0f172a', hp: 960, atk: 116, speed: 5.9,
+        skills: [
+            { name: 'Laser UFO', type: 'laser', icon: '🛸', color: '#a3e635', dmg: 145, cd: 2.2 },
+            { name: 'Phun Lửa Plasma', type: 'fire', icon: '🔥', color: '#84cc16', dmg: 135, cd: 2.5 },
+            { name: 'Thiên Thạch Rơi', type: 'slam', icon: '☄️', color: '#22c55e', dmg: 210, cd: 4.6 }
+        ]
+    },
+    {
+        id: 'spider_meme', name: 'Người Nhện Chỉ Tay', role: 'Sát Thủ', face: 'spider',
+        bodyColor: '#dc2626', headColor: '#ef4444', accent: '#2563eb', hp: 1010, atk: 112, speed: 6.3,
+        skills: [
+            { name: 'Bắn Tơ Đỏ', type: 'laser', icon: '🕸️', color: '#f8fafc', dmg: 130, cd: 2.1 },
+            { name: 'Lướt Đu Tơ', type: 'dash', icon: '💨', color: '#ef4444', dmg: 135, cd: 2.4 },
+            { name: 'Ném Bánh Rán', type: 'throw', icon: '🎯', proj: '🎯', dmg: 120, cd: 1.7 }
+        ]
+    },
+    {
+        id: 'fire_dragon_meme', name: 'Rồng Lửa Meme', role: 'Pháp Sư Hỏa', face: 'dragon',
+        bodyColor: '#ef4444', headColor: '#dc2626', accent: '#fde047', hp: 1120, atk: 118, speed: 5.5,
+        skills: [
+            { name: 'Đại Hỏa Diễm', type: 'fire', icon: '🔥', color: '#f97316', dmg: 150, cd: 2.0 },
+            { name: 'Tia Nhiệt Hạch', type: 'laser', icon: '☀️', color: '#fde047', dmg: 165, cd: 3.0 },
+            { name: 'Núi Lửa Phun Trào', type: 'slam', icon: '🌋', color: '#ef4444', dmg: 225, cd: 4.8 }
+        ]
+    }
+];
+
+/**
+ * ============================================================================
+ * 3. HÀM VẼ NHÂN VẬT MEME HOẠT HÌNH 2D (CANVAS API VECTOR)
+ * ============================================================================
+ */
+function drawMemeCharacter(ctx, charData, x, y, scale = 1, facing = 1, state = {}) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(facing * scale, scale);
+
+    // Đổ bóng hoạt hình dưới chân
+    const bounce = state.isMoving ? Math.sin(state.animTime * 14) * 4 : Math.sin(state.animTime * 4) * 1.5;
+    const attackTilt = state.attackTimer > 0 ? 0.18 : 0;
+    ctx.rotate(attackTilt);
+
+    // Khiên / Buff vòng năng lượng
+    if (state.shieldTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.18)';
+        ctx.beginPath();
+        ctx.arc(0, -32, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Hiệu ứng chớp trắng khi trúng đòn
+    const hurtFlash = state.hurtTimer > 0;
+
+    // 1. Chân hoạt hình
+    const legSwing = state.isMoving ? Math.sin(state.animTime * 14) * 8 : 0;
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(-12 + legSwing, -16, 10, 16, 5); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(2 - legSwing, -16, 10, 16, 5); ctx.fill(); ctx.stroke();
+
+    // 2. Thân hoạt hình
+    ctx.fillStyle = hurtFlash ? '#ffffff' : charData.bodyColor;
+    ctx.beginPath();
+    ctx.roundRect(-18, -42 + bounce, 36, 30, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // 3. Tay hoạt hình
+    const armPunch = state.attackTimer > 0 ? 18 : 0;
+    ctx.fillStyle = hurtFlash ? '#ffffff' : charData.headColor;
+    ctx.beginPath();
+    ctx.roundRect(8 + armPunch, -36 + bounce, 16, 11, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // 4. Đầu nhân vật Meme (Biểu cảm riêng biệt)
+    ctx.fillStyle = hurtFlash ? '#ffffff' : charData.headColor;
+    ctx.beginPath();
+    ctx.arc(0, -58 + bounce, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Vẽ biểu cảm khuôn mặt đặc trưng từng meme
+    const fy = -58 + bounce;
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#0f172a';
+
+    // Phụ kiện đầu đặc trưng
+    if (charData.face === 'doge' || charData.face === 'shiba_buff') {
+        // Tai chó nhọn
+        ctx.fillStyle = charData.headColor;
+        ctx.beginPath(); ctx.moveTo(-18, fy - 16); ctx.lineTo(-22, fy - 34); ctx.lineTo(-6, fy - 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(6, fy - 22); ctx.lineTo(22, fy - 34); ctx.lineTo(18, fy - 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+        if (charData.face === 'doge') {
+            // Vương miện Hoàng Đế
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.moveTo(-12, fy - 22); ctx.lineTo(-14, fy - 38); ctx.lineTo(-4, fy - 30); ctx.lineTo(0, fy - 42); ctx.lineTo(4, fy - 30); ctx.lineTo(14, fy - 38); ctx.lineTo(12, fy - 22);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+    } else if (charData.face.startsWith('cat')) {
+        // Tai mèo
+        ctx.fillStyle = charData.headColor;
+        ctx.beginPath(); ctx.moveTo(-18, fy - 14); ctx.lineTo(-20, fy - 32); ctx.lineTo(-5, fy - 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(5, fy - 22); ctx.lineTo(20, fy - 32); ctx.lineTo(18, fy - 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (charData.face === 'panda') {
+        // Tai gấu trúc đen
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(-18, fy - 18, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(18, fy - 18, 7, 0, Math.PI * 2); ctx.fill();
+    } else if (charData.face === 'dragon') {
+        // Sừng rồng vàng
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.moveTo(-10, fy - 20); ctx.lineTo(-20, fy - 38); ctx.lineTo(-2, fy - 24); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(2, fy - 24); ctx.lineTo(20, fy - 38); ctx.lineTo(10, fy - 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+
+    // Mắt
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(-5, fy - 5, 6, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(9, fy - 5, 6, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(-3, fy - 5, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(11, fy - 5, 2.5, 0, Math.PI * 2); ctx.fill();
+
+    // Miệng đặc trưng
+    if (charData.face === 'cat_scream' || state.attackTimer > 0) {
+        // Há miệng la hét / phun lửa
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.ellipse(4, fy + 10, 9, 8, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+    } else if (charData.face === 'pepe_sad' || charData.face === 'cat_cry') {
+        // Miệng mếu + nước mắt xanh
+        ctx.strokeStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(3, fy + 14, 8, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(-5, fy + 6, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(10, fy + 6, 3, 0, Math.PI * 2); ctx.fill();
+    } else {
+        // Cười meme tươi rói / khẩy
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(-6, fy + 8);
+        ctx.quadraticCurveTo(4, fy + 16, 15, fy + 7);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+/**
+ * ============================================================================
+ * 4. TRẠNG THÁI GAME, MENU & CHỌN NHÂN VẬT
+ * ============================================================================
+ */
+let gameMode = 'pve'; // 'pve' | 'pvp' | 'online' | 'training'
+let teamSize = 1;     // 1 (1vs1) | 2 (2vs2)
+let currentRoomId = '';
+let selectedP1 = MEME_CHARACTERS[0];
+let selectedP2 = MEME_CHARACTERS[1];
+let selectingPlayer = 1; // 1 hoặc 2 cho Local PvP
+let gameState = 'menu';  // 'menu' | 'select' | 'playing' | 'paused' | 'ended'
+
+function setTeamSize(size) {
+    teamSize = size;
+    document.getElementById('btnTeam1v1').className = size === 1
+        ? 'px-5 py-2 rounded-xl font-bold text-sm sm:text-base transition bg-amber-400 text-slate-900 shadow'
+        : 'px-5 py-2 rounded-xl font-bold text-sm sm:text-base transition text-slate-300 hover:text-white';
+    document.getElementById('btnTeam2v2').className = size === 2
+        ? 'px-5 py-2 rounded-xl font-bold text-sm sm:text-base transition bg-amber-400 text-slate-900 shadow'
+        : 'px-5 py-2 rounded-xl font-bold text-sm sm:text-base transition text-slate-300 hover:text-white';
+}
+
+function openRoomModal() {
+    document.getElementById('roomModal').classList.remove('hidden');
+    if (!currentRoomId) generateNewRoomId();
+}
+function closeRoomModal() {
+    document.getElementById('roomModal').classList.add('hidden');
+}
+function generateNewRoomId() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let id = '';
+    for (let i = 0; i < 6; i++) id += chars[Math.floor(Math.random() * chars.length)];
+    currentRoomId = id;
+    document.getElementById('generatedRoomId').textContent = id;
+}
+function copyRoomId() {
+    const el = document.createElement('textarea');
+    el.value = currentRoomId;
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand('copy');
+    document.body.removeChild(el);
+    showToast('Đã copy mã phòng: ' + currentRoomId);
+}
+function startOnlineRoom(isHost) {
+    if (!isHost) {
+        const val = document.getElementById('joinRoomInput').value.trim().toUpperCase();
+        if (val.length < 3) {
+            showToast('Vui lòng nhập mã ID phòng hợp lệ!');
+            return;
+        }
+        currentRoomId = val;
+    }
+    closeRoomModal();
+    showToast(`Đã kết nối phòng ${currentRoomId}!`);
+    openMode('online');
+}
+
+function openMode(mode) {
+    gameMode = mode;
+    selectingPlayer = 1;
+    document.getElementById('mainMenu').classList.add('hidden');
+    document.getElementById('charSelectScreen').classList.remove('hidden');
+    document.getElementById('endOverlay').classList.add('hidden');
+    document.getElementById('battleHud').classList.add('hidden');
+
+    const modeNames = { pve: 'Đấu Máy (PvE)', pvp: 'Người vs Người (Local)', online: `Phòng Online (${currentRoomId})`, training: 'Huấn Luyện (Training)' };
+    document.getElementById('selectSubtitle').textContent = `Chế độ: ${modeNames[mode]} • ${teamSize}vs${teamSize}`;
+    document.getElementById('selectTitle').textContent = mode === 'pvp' ? 'CHỌN NHÂN VẬT (P1)' : 'CHỌN NHÂN VẬT CỦA BẠN';
+    document.getElementById('btnStartFight').textContent = mode === 'pvp' ? 'TIẾP (P2) →' : 'CHIẾN! ⚔️';
+
+    renderCharGrid();
+    updatePreview(selectedP1);
+}
+
+function backToMenu() {
+    gameState = 'menu';
+    document.getElementById('mainMenu').classList.remove('hidden');
+    document.getElementById('charSelectScreen').classList.add('hidden');
+    document.getElementById('battleHud').classList.add('hidden');
+    document.getElementById('endOverlay').classList.add('hidden');
+    document.getElementById('pauseOverlay').classList.add('hidden');
+}
+
+function renderCharGrid() {
+    const grid = document.getElementById('charGrid');
+    grid.innerHTML = '';
+    const activeChar = selectingPlayer === 1 ? selectedP1 : selectedP2;
+
+    MEME_CHARACTERS.forEach(char => {
+        const isSel = activeChar.id === char.id;
+        const card = document.createElement('button');
+        card.className = `flex flex-col items-center p-2 rounded-2xl border-2 transition cursor-pointer ${isSel ? 'bg-amber-400/25 border-amber-400 scale-[1.03]' : 'bg-slate-800/80 border-slate-700 hover:border-slate-500'}`;
+        card.innerHTML = `
+            <canvas width="64" height="64" class="w-12 h-12 sm:w-14 sm:h-14 mb-1"></canvas>
+            <div class="text-[11px] sm:text-xs font-bold text-white truncate w-full text-center">${char.name}</div>
+            <div class="text-[9px] text-slate-400 truncate w-full text-center">${char.role}</div>
+        `;
+        const miniCanvas = card.querySelector('canvas');
+        const mctx = miniCanvas.getContext('2d');
+        drawMemeCharacter(mctx, char, 32, 60, 0.72, 1, { animTime: 0 });
+
+        card.onclick = () => {
+            if (selectingPlayer === 1) selectedP1 = char;
+            else selectedP2 = char;
+            SoundFX.play('hit');
+            renderCharGrid();
+            updatePreview(char);
+        };
+        grid.appendChild(card);
+    });
+}
+
+function updatePreview(char) {
+    document.getElementById('previewName').textContent = char.name;
+    document.getElementById('previewRole').textContent = char.role;
+    document.getElementById('previewHp').textContent = char.hp;
+    document.getElementById('previewAtk').textContent = char.atk;
+
+    const pCanvas = document.getElementById('previewCanvas');
+    const pctx = pCanvas.getContext('2d');
+    pctx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+    drawMemeCharacter(pctx, char, 60, 108, 1.15, 1, { animTime: 0 });
+
+    const skillsDiv = document.getElementById('previewSkills');
+    skillsDiv.innerHTML = char.skills.map((s, idx) => `
+        <div class="flex items-center gap-2 bg-slate-900/85 border border-slate-700 px-2.5 py-1.5 rounded-xl">
+            <span class="text-lg">${s.icon}</span>
+            <div class="flex-1 min-w-0">
+                <div class="text-xs font-bold text-white truncate">Chiêu ${idx + 1}: ${s.name}</div>
+                <div class="text-[10px] text-slate-400">${s.heal ? `Hồi +${s.heal} HP` : `Sát thương: ${s.dmg}`} • CD: ${s.cd}s</div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function confirmSelectionAndStart() {
+    if (gameMode === 'pvp' && selectingPlayer === 1) {
+        selectingPlayer = 2;
+        document.getElementById('selectTitle').textContent = 'CHỌN NHÂN VẬT (P2)';
+        document.getElementById('btnStartFight').textContent = 'CHIẾN! ⚔️';
+        renderCharGrid();
+        updatePreview(selectedP2);
+        return;
+    }
+    if (gameMode !== 'pvp') {
+        // Chọn ngẫu nhiên đối thủ
+        const pool = MEME_CHARACTERS.filter(c => c.id !== selectedP1.id);
+        selectedP2 = pool[Math.floor(Math.random() * pool.length)];
+    }
+    startMatch();
+}
+
+/**
+ * ============================================================================
+ * 5. ENGINE ĐỐI KHÁNG 2D, VFX PARTICLE SYSTEM & AI
+ * ============================================================================
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let width = window.innerWidth;
+let height = window.innerHeight;
+let groundY = height * 0.78;
+
+function resizeCanvas() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    groundY = height * 0.76;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+let fighters = [];
+let particles = [];
+let projectiles = [];
+let shockwaves = [];
+let floatingTexts = [];
+let screenShake = 0;
+let matchTimer = 99;
+let comboCount = 0;
+let comboTimer = 0;
+let lastTime = 0;
+
+// Phím điều khiển PC
+const keys = {};
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (gameState !== 'playing') return;
+    const p1 = fighters.find(f => f.isPlayer1);
+    const p2 = fighters.find(f => f.isPlayer2);
+    if (p1 && p1.hp > 0) {
+        if (e.code === 'KeyJ') triggerSkill(p1, 0);
+        if (e.code === 'KeyK') triggerSkill(p1, 1);
+        if (e.code === 'KeyL') triggerSkill(p1, 2);
+    }
+    if (p2 && p2.hp > 0) {
+        if (e.code === 'Digit1' || e.code === 'Numpad1') triggerSkill(p2, 0);
+        if (e.code === 'Digit2' || e.code === 'Numpad2') triggerSkill(p2, 1);
+        if (e.code === 'Digit3' || e.code === 'Numpad3') triggerSkill(p2, 2);
+    }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// Nút cảm ứng Mobile
+const touchState = { left: false, right: false, jump: false };
+function bindTouch(id, key) {
+    const el = document.getElementById(id);
+    el.addEventListener('pointerdown', e => { e.preventDefault(); touchState[key] = true; });
+    el.addEventListener('pointerup', e => { e.preventDefault(); touchState[key] = false; });
+    el.addEventListener('pointerleave', () => { touchState[key] = false; });
+}
+bindTouch('touchLeft', 'left');
+bindTouch('touchRight', 'right');
+bindTouch('touchJump', 'jump');
+
+[1, 2, 3].forEach(idx => {
+    document.getElementById(`touchSkill${idx}`).addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (gameState !== 'playing') return;
+        const p1 = fighters.find(f => f.isPlayer1);
+        if (p1 && p1.hp > 0) triggerSkill(p1, idx - 1);
+    });
+});
+
+function createFighter(charData, team, x, opts = {}) {
+    return {
+        charData,
+        team,
+        x,
+        y: groundY,
+        vx: 0,
+        vy: 0,
+        facing: team === 1 ? 1 : -1,
+        hp: opts.isDummy ? 9999 : charData.hp,
+        maxHp: opts.isDummy ? 9999 : charData.hp,
+        cooldowns: [0, 0, 0],
+        attackTimer: 0,
+        hurtTimer: 0,
+        shieldTimer: 0,
+        animTime: Math.random() * 5,
+        isPlayer1: !!opts.isPlayer1,
+        isPlayer2: !!opts.isPlayer2,
+        isAI: !!opts.isAI,
+        isDummy: !!opts.isDummy,
+        aiDecisionTimer: 0
+    };
+}
+
+function startMatch() {
+    SoundFX.init();
+    document.getElementById('charSelectScreen').classList.add('hidden');
+    document.getElementById('battleHud').classList.remove('hidden');
+    document.getElementById('endOverlay').classList.add('hidden');
+    document.getElementById('pauseOverlay').classList.add('hidden');
+
+    fighters = [];
+    particles = [];
+    projectiles = [];
+    shockwaves = [];
+    floatingTexts = [];
+    matchTimer = gameMode === 'training' ? 999 : 99;
+    comboCount = 0;
+
+    // Tạo nhân vật theo chế độ
+    const p1 = createFighter(selectedP1, 1, width * 0.25, { isPlayer1: true });
+    fighters.push(p1);
+
+    if (gameMode === 'training') {
+        const dummy = createFighter(selectedP2, 2, width * 0.72, { isDummy: true });
+        fighters.push(dummy);
+        document.getElementById('btnResetCd').classList.remove('hidden');
+        document.getElementById('comboDisplay').classList.remove('hidden');
+    } else {
+        document.getElementById('btnResetCd').classList.add('hidden');
+        document.getElementById('comboDisplay').classList.add('hidden');
+        if (teamSize === 2) {
+            const allyChar = MEME_CHARACTERS[(MEME_CHARACTERS.indexOf(selectedP1) + 3) % MEME_CHARACTERS.length];
+            fighters.push(createFighter(allyChar, 1, width * 0.14, { isAI: true }));
+        }
+        const enemyOpts = gameMode === 'pvp' ? { isPlayer2: true } : { isAI: true };
+        fighters.push(createFighter(selectedP2, 2, width * 0.75, enemyOpts));
+        if (teamSize === 2) {
+            const enemy2Char = MEME_CHARACTERS[(MEME_CHARACTERS.indexOf(selectedP2) + 5) % MEME_CHARACTERS.length];
+            fighters.push(createFighter(enemy2Char, 2, width * 0.86, { isAI: true }));
+        }
+    }
+
+    // Hiển thị mã phòng nếu ở chế độ Online
+    const roomBadge = document.getElementById('roomBadge');
+    if (gameMode === 'online' && currentRoomId) {
+        roomBadge.textContent = `ID: ${currentRoomId}`;
+        roomBadge.classList.remove('hidden');
+    } else {
+        roomBadge.classList.add('hidden');
+    }
+
+    // Cập nhật icon 3 nút chiêu trên màn hình cảm ứng
+    [0, 1, 2].forEach(i => {
+        document.getElementById(`skillIcon${i + 1}`).textContent = selectedP1.skills[i].icon;
+    });
+
+    buildHealthBars();
+    gameState = 'playing';
+}
+
+function restartMatch() { startMatch(); }
+function openCharSelectAgain() { openMode(gameMode); }
+function togglePause() {
+    if (gameState === 'playing') {
+        gameState = 'paused';
+        document.getElementById('pauseOverlay').classList.remove('hidden');
+    } else if (gameState === 'paused') {
+        gameState = 'playing';
+        document.getElementById('pauseOverlay').classList.add('hidden');
+    }
+}
+function resetTrainingCooldowns() {
+    const p1 = fighters.find(f => f.isPlayer1);
+    if (p1) p1.cooldowns = [0, 0, 0];
+    showToast('Đã hồi toàn bộ chiêu thức!');
+}
+
+function buildHealthBars() {
+    const t1Div = document.getElementById('team1Bars');
+    const t2Div = document.getElementById('team2Bars');
+    t1Div.innerHTML = '';
+    t2Div.innerHTML = '';
+    fighters.forEach((f, idx) => {
+        const bar = document.createElement('div');
+        bar.className = 'bg-slate-900/80 border-2 border-slate-700 rounded-xl p-1.5';
+        bar.innerHTML = `
+            <div class="flex justify-between items-center text-[10px] sm:text-xs font-bold mb-0.5 px-1">
+                <span class="${f.team === 1 ? 'text-sky-300' : 'text-rose-300'} truncate">${f.isDummy ? '🎯 Hình Nộm' : f.charData.name}</span>
+                <span id="hpText_${idx}" class="text-white">${Math.ceil(f.hp)}</span>
+            </div>
+            <div class="w-full h-3 sm:h-3.5 bg-slate-800 rounded-lg overflow-hidden border border-slate-950">
+                <div id="hpFill_${idx}" class="h-full transition-all duration-150 ${f.team === 1 ? 'bg-gradient-to-r from-emerald-400 to-sky-400' : 'bg-gradient-to-r from-amber-400 to-rose-500'}" style="width:100%"></div>
+            </div>
+        `;
+        if (f.team === 1) t1Div.appendChild(bar);
+        else t2Div.appendChild(bar);
+    });
+}
+
+function updateHealthBars() {
+    fighters.forEach((f, idx) => {
+        const pct = Math.max(0, (f.hp / f.maxHp) * 100);
+        const fill = document.getElementById(`hpFill_${idx}`);
+        const text = document.getElementById(`hpText_${idx}`);
+        if (fill) fill.style.width = `${pct}%`;
+        if (text) text.textContent = Math.max(0, Math.ceil(f.hp));
+    });
+}
+
+/**
+ * ============================================================================
+ * 6. HỆ THỐNG CHIÊU THỨC & HIỆU ỨNG VFX RÕ RÀNG
+ * ============================================================================
+ */
+function triggerSkill(fighter, idx) {
+    if (fighter.cooldowns[idx] > 0) return;
+    const skill = fighter.charData.skills[idx];
+    fighter.cooldowns[idx] = skill.cd;
+    fighter.attackTimer = 0.28;
+
+    const dir = fighter.facing;
+    const startX = fighter.x + dir * 28;
+    const startY = fighter.y - 46;
+
+    if (skill.type === 'fire') {
+        SoundFX.play('fire');
+        screenShake = Math.max(screenShake, 5);
+        // Phun luồng hạt lửa đỏ-cam-vàng cực rõ
+        for (let i = 0; i < 28; i++) {
+            const colors = ['#ef4444', '#f97316', '#fde047', skill.color];
+            particles.push({
+                x: startX, y: startY + (Math.random() - 0.5) * 12,
+                vx: dir * (7 + Math.random() * 9),
+                vy: (Math.random() - 0.5) * 3.5,
+                size: 8 + Math.random() * 14,
+                life: 0.45 + Math.random() * 0.25,
+                maxLife: 0.7,
+                color: colors[i % colors.length],
+                type: 'fire'
+            });
+        }
+        // Gây sát thương vùng phía trước
+        damageEnemiesInBox(fighter, startX, fighter.y - 90, dir * 210, 95, skill.dmg);
+    } else if (skill.type === 'laser') {
+        SoundFX.play('laser');
+        screenShake = Math.max(screenShake, 6);
+        // Tạo tia laser dài có lõi trắng viền neon
+        projectiles.push({
+            kind: 'laser', x: startX, y: startY,
+            vx: dir * 18, vy: 0, width: 110, height: 18,
+            color: skill.color || '#38bdf8', dmg: skill.dmg,
+            owner: fighter, life: 0.9
+        });
+    } else if (skill.type === 'throw') {
+        SoundFX.play('throw');
+        projectiles.push({
+            kind: 'throw', x: startX, y: startY,
+            vx: dir * 11, vy: -3.2, gravity: 0.14,
+            proj: skill.proj || '🔪', dmg: skill.dmg,
+            owner: fighter, life: 1.8, rot: 0
+        });
+    } else if (skill.type === 'slam') {
+        SoundFX.play('slam');
+        screenShake = Math.max(screenShake, 12);
+        shockwaves.push({
+            x: fighter.x, y: groundY, radius: 15, maxRadius: 210,
+            color: skill.color || '#fbbf24', life: 0.45, maxLife: 0.45
+        });
+        // Đá văng lên trời
+        for (let i = 0; i < 18; i++) {
+            particles.push({
+                x: fighter.x + (Math.random() - 0.5) * 80, y: groundY,
+                vx: (Math.random() - 0.5) * 10, vy: -5 - Math.random() * 8,
+                size: 5 + Math.random() * 7, life: 0.6, maxLife: 0.6,
+                color: i % 2 === 0 ? '#94a3b8' : (skill.color || '#fbbf24'),
+                type: 'rock', gravity: 0.35
+            });
+        }
+        damageEnemiesInBox(fighter, fighter.x - 190, groundY - 90, 380, 100, skill.dmg);
+    } else if (skill.type === 'heal') {
+        SoundFX.play('heal');
+        const healAmt = skill.heal || 180;
+        fighter.hp = Math.min(fighter.maxHp, fighter.hp + healAmt);
+        fighter.shieldTimer = 2.0;
+        addFloatingText(fighter.x, fighter.y - 80, `+${healAmt} HP`, '#4ade80');
+        for (let i = 0; i < 20; i++) {
+            particles.push({
+                x: fighter.x + (Math.random() - 0.5) * 50,
+                y: fighter.y - Math.random() * 70,
+                vx: (Math.random() - 0.5) * 2, vy: -2 - Math.random() * 3,
+                size: 5 + Math.random() * 5, life: 0.7, maxLife: 0.7,
+                color: '#4ade80', type: 'spark'
+            });
+        }
+    } else if (skill.type === 'dash') {
+        SoundFX.play('throw');
+        fighter.vx = dir * 18;
+        fighter.shieldTimer = 0.3;
+        damageEnemiesInBox(fighter, fighter.x, fighter.y - 80, dir * 140, 85, skill.dmg);
+        for (let i = 0; i < 12; i++) {
+            particles.push({
+                x: fighter.x, y: fighter.y - 30 - Math.random() * 30,
+                vx: -dir * (3 + Math.random() * 4), vy: (Math.random() - 0.5) * 2,
+                size: 8, life: 0.35, maxLife: 0.35, color: skill.color || '#ffffff', type: 'spark'
+            });
+        }
+    }
+}
+
+function damageEnemiesInBox(attacker, bx, by, bw, bh, dmg) {
+    const minX = Math.min(bx, bx + bw);
+    const maxX = Math.max(bx, bx + bw);
+    fighters.forEach(target => {
+        if (target.team === attacker.team || target.hp <= 0) return;
+        if (target.x >= minX - 28 && target.x <= maxX + 28 && target.y >= by && target.y <= by + bh + 40) {
+            applyDamage(attacker, target, dmg);
+        }
+    });
+}
+
+function applyDamage(attacker, target, baseDmg) {
+    SoundFX.play('hit');
+    const actualDmg = target.shieldTimer > 0 ? Math.round(baseDmg * 0.45) : Math.round(baseDmg);
+    target.hp = Math.max(0, target.hp - actualDmg);
+    target.hurtTimer = 0.16;
+    target.vx = attacker.facing * 5.5;
+    screenShake = Math.max(screenShake, 5);
+
+    addFloatingText(target.x, target.y - 82, `-${actualDmg}`, '#fde047');
+
+    // Tia lửa va chạm
+    for (let i = 0; i < 10; i++) {
+        particles.push({
+            x: target.x, y: target.y - 45,
+            vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.5) * 10,
+            size: 4 + Math.random() * 4, life: 0.3, maxLife: 0.3,
+            color: '#fde047', type: 'spark'
+        });
+    }
+
+    if (gameMode === 'training' && target.isDummy) {
+        comboCount++;
+        comboTimer = 2.5;
+        document.getElementById('comboDisplay').textContent = `${comboCount} HIT!`;
+        if (target.hp < target.maxHp * 0.3) target.hp = target.maxHp;
+    }
+}
+
+function addFloatingText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+}
+
+/**
+ * ============================================================================
+ * 7. VÒNG LẶP CẬP NHẬT & VẼ (GAME LOOP)
+ * ============================================================================
+ */
+function update(dt) {
+    if (gameState !== 'playing') return;
+
+    if (gameMode !== 'training') {
+        matchTimer -= dt;
+        if (matchTimer <= 0) {
+            matchTimer = 0;
+            endMatchByTime();
+            return;
+        }
+    }
+    document.getElementById('timerDisplay').textContent = gameMode === 'training' ? '∞' : Math.ceil(matchTimer);
+
+    if (comboTimer > 0) {
+        comboTimer -= dt;
+        if (comboTimer <= 0) {
+            comboCount = 0;
+            document.getElementById('comboDisplay').textContent = '0 HIT!';
+        }
+    }
+
+    // Cập nhật từng nhân vật
+    fighters.forEach(f => {
+        if (f.hp <= 0) return;
+        f.animTime += dt;
+        f.attackTimer = Math.max(0, f.attackTimer - dt);
+        f.hurtTimer = Math.max(0, f.hurtTimer - dt);
+        f.shieldTimer = Math.max(0, f.shieldTimer - dt);
+        f.cooldowns = f.cooldowns.map(cd => Math.max(0, cd - dt));
+
+        let moveX = 0;
+        let jump = false;
+
+        if (f.isPlayer1) {
+            if (keys['KeyA'] || touchState.left) moveX = -1;
+            if (keys['KeyD'] || touchState.right) moveX = 1;
+            if (keys['KeyW'] || touchState.jump) jump = true;
+        } else if (f.isPlayer2) {
+            if (keys['ArrowLeft']) moveX = -1;
+            if (keys['ArrowRight']) moveX = 1;
+            if (keys['ArrowUp']) jump = true;
+        } else if (f.isAI) {
+            // AI thông minh tìm mục tiêu gần nhất
+            const enemies = fighters.filter(e => e.team !== f.team && e.hp > 0);
+            if (enemies.length > 0) {
+                const target = enemies.reduce((a, b) => Math.abs(a.x - f.x) < Math.abs(b.x - f.x) ? a : b);
+                const dist = target.x - f.x;
+                f.facing = dist >= 0 ? 1 : -1;
+                if (Math.abs(dist) > 140) moveX = f.facing;
+                f.aiDecisionTimer -= dt;
+                if (f.aiDecisionTimer <= 0) {
+                    f.aiDecisionTimer = 0.7 + Math.random() * 0.8;
+                    if (Math.abs(dist) < 260) {
+                        const r = Math.floor(Math.random() * 3);
+                        triggerSkill(f, r);
+                    }
+                    if (Math.random() < 0.2) jump = true;
+                }
+            }
+        }
+
+        if (moveX !== 0) {
+            f.x += moveX * f.charData.speed;
+            f.facing = moveX;
+            f.isMoving = true;
+        } else {
+            f.isMoving = false;
+        }
+
+        f.x += f.vx;
+        f.vx *= 0.85;
+
+        if (jump && f.y >= groundY - 1) {
+            f.vy = -12.5;
+            SoundFX.play('jump');
+        }
+        f.y += f.vy;
+        f.vy += 0.62;
+        if (f.y > groundY) { f.y = groundY; f.vy = 0; }
+        f.x = Math.max(40, Math.min(width - 40, f.x));
+    });
+
+    // Cập nhật vòng hồi chiêu nút cảm ứng cho P1
+    const p1 = fighters.find(f => f.isPlayer1);
+    if (p1) {
+        [0, 1, 2].forEach(i => {
+            const pct = (p1.cooldowns[i] / p1.charData.skills[i].cd) * 100;
+            const ov = document.getElementById(`cdOverlay${i + 1}`);
+            if (ov) ov.style.height = `${Math.max(0, Math.min(100, pct))}%`;
+        });
+    }
+
+    // Cập nhật đạn & laser
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.x += p.vx;
+        p.y += p.vy || 0;
+        if (p.gravity) p.vy += p.gravity;
+        if (p.kind === 'throw') p.rot += 0.25;
+        p.life -= dt;
+
+        // Va chạm
+        let hit = false;
+        for (const t of fighters) {
+            if (t.team === p.owner.team || t.hp <= 0) continue;
+            if (Math.abs(p.x - t.x) < 42 && Math.abs(p.y - (t.y - 45)) < 48) {
+                applyDamage(p.owner, t, p.dmg);
+                hit = true;
+                break;
+            }
+        }
+        if (hit || p.life <= 0 || p.x < -100 || p.x > width + 100) {
+            projectiles.splice(i, 1);
+        }
+    }
+
+    // Cập nhật hạt VFX
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        if (pt.gravity) pt.vy += pt.gravity;
+        if (pt.type === 'fire') pt.size *= 0.96;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    // Cập nhật sóng xung kích
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.life -= dt;
+        sw.radius = sw.maxRadius * (1 - sw.life / sw.maxLife);
+        if (sw.life <= 0) shockwaves.splice(i, 1);
+    }
+
+    // Cập nhật chữ sát thương bay lên
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 1.2;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    screenShake = Math.max(0, screenShake - 0.6);
+    updateHealthBars();
+
+    // Kiểm tra thắng/thua
+    if (gameMode !== 'training') {
+        const t1Alive = fighters.some(f => f.team === 1 && f.hp > 0);
+        const t2Alive = fighters.some(f => f.team === 2 && f.hp > 0);
+        if (!t1Alive || !t2Alive) {
+            showEndScreen(t1Alive ? 1 : 2);
+        }
+    }
+}
+
+function endMatchByTime() {
+    const t1Hp = fighters.filter(f => f.team === 1).reduce((s, f) => s + f.hp, 0);
+    const t2Hp = fighters.filter(f => f.team === 2).reduce((s, f) => s + f.hp, 0);
+    showEndScreen(t1Hp >= t2Hp ? 1 : 2);
+}
+
+function showEndScreen(winnerTeam) {
+    gameState = 'ended';
+    document.getElementById('endOverlay').classList.remove('hidden');
+    const isWin = winnerTeam === 1;
+    document.getElementById('endEmoji').textContent = isWin ? '🏆' : '😭';
+    document.getElementById('endTitle').textContent = gameMode === 'pvp'
+        ? `ĐỘI ${winnerTeam} CHIẾN THẮNG!`
+        : (isWin ? 'CHIẾN THẮNG!' : 'THẤT BẠI!');
+    document.getElementById('endSubtitle').textContent = isWin ? 'Bạn đúng là Chúa Tể Meme!' : 'Thử lại và phục thù nào!';
+}
+
+function drawArenaBackground() {
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, '#1e1b4b');
+    sky.addColorStop(0.55, '#4c1d95');
+    sky.addColorStop(1, '#0f172a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+
+    // Mặt trời hoạt hình rực rỡ
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+    ctx.beginPath(); ctx.arc(width * 0.5, groundY - 40, Math.min(width, height) * 0.28, 0, Math.PI * 2); ctx.fill();
+
+    // Sàn đấu 2D
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, groundY, width, height - groundY);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(0, groundY, width, 6);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, groundY + 14, width, height - groundY);
+}
+
+function render() {
+    ctx.save();
+    if (screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake * 1.5, (Math.random() - 0.5) * screenShake * 1.5);
+    }
+
+    drawArenaBackground();
+
+    // Vẽ sóng xung kích dưới đất
+    shockwaves.forEach(sw => {
+        ctx.save();
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.ellipse(sw.x, sw.y, sw.radius, sw.radius * 0.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    });
+
+    // Vẽ các nhân vật
+    fighters.forEach(f => {
+        if (f.hp <= 0) return;
+        // Bóng đổ dưới chân
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(f.x, groundY + 2, 26, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        drawMemeCharacter(ctx, f.charData, f.x, f.y, 1.0, f.facing, f);
+    });
+
+    // Vẽ đạn & tia Laser
+    projectiles.forEach(p => {
+        ctx.save();
+        if (p.kind === 'laser') {
+            ctx.shadowColor = p.color;
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.roundRect(p.x - p.width / 2, p.y - p.height / 2, p.width, p.height, 9);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(p.x - p.width / 2 + 4, p.y - p.height / 4, p.width - 8, p.height / 2, 5);
+            ctx.fill();
+        } else {
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot || 0);
+            ctx.font = '32px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(p.proj, 0, 0);
+        }
+        ctx.restore();
+    });
+
+    // Vẽ hạt VFX (lửa, đá, lấp lánh)
+    particles.forEach(pt => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // Vẽ chữ sát thương bay lên
+    floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = 'bold 22px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+
+    ctx.restore();
+}
+
+function gameLoop(ts) {
+    const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+    lastTime = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
